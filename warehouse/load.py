@@ -100,7 +100,14 @@ def load(batch_id):
     with (RUNTIME / "fixtures" / f"{batch_id}-orders.csv").open(
         encoding="utf-8", newline=""
     ) as file:
-        order_rows = list(csv.DictReader(file))
+        reader = csv.reader(file)
+        fields = SOURCE_FIELDS["orders"]
+        if tuple(next(reader, ())) != fields:
+            raise ValueError("unexpected purchase-order CSV header")
+        order_rows = [
+            dict(zip(fields, values)) if len(values) == len(fields) else {"_values": values}
+            for values in reader
+        ]
     with urlopen(f"http://{HOST}:{SOURCE_PORT}/receipts/{batch_id}", timeout=5) as response:
         receipt_rows = json.load(response)
     if not isinstance(receipt_rows, list):

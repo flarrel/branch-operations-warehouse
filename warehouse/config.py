@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -10,10 +11,12 @@ HOST = "127.0.0.1"
 
 
 def connection_options(role: str = "branch_owner") -> dict:
+    passwords = json.loads((RUNTIME / "credentials.json").read_text())
     return {
         "host": HOST,
         "port": PG_PORT,
         "dbname": "branch_ops",
         "user": role,
+        "password": passwords[role],
         "connect_timeout": 5,
     }

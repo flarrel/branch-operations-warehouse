@@ -1,0 +1,6 @@
+{
+  "engineRunConfiguration": {"Local": {"safe_mode": false}},
+  "name": "local",
+  "description": "Run the warehouse refresh on the local engine",
+  "defaultSelection": true
+}

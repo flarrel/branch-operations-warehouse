@@ -1,0 +1,15 @@
+{
+  "name": "branch-warehouse",
+  "rdbms": {
+    "POSTGRESQL": {
+      "pluginId": "POSTGRESQL",
+      "pluginName": "PostgreSQL",
+      "accessType": 0,
+      "hostname": "127.0.0.1",
+      "port": "${BRANCH_PG_PORT}",
+      "databaseName": "branch_ops",
+      "username": "branch_owner",
+      "password": "${BRANCH_PG_PASSWORD}"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "metadataBaseFolder": "${PROJECT_HOME}/metadata",
+  "enforcingExecutionInHome": true,
+  "parentProjectName": "",
+  "config": {"variables": []}
+}

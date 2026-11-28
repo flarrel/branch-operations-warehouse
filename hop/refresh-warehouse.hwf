@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<workflow>
+  <name>refresh-warehouse</name>
+  <description>Validate and merge a staged batch and refresh branch reporting.</description>
+  <parameters>
+    <parameter><name>BATCH_ID</name><default_value>initial</default_value><description>Staged batch ID</description></parameter>
+    <parameter><name>REPORT_DATE</name><default_value>2026-01-15</default_value><description>Report as-of date</description></parameter>
+  </parameters>
+  <actions>
+    <action>
+      <name>Start</name><type>SPECIAL</type><repeat>N</repeat>
+      <xloc>90</xloc><yloc>144</yloc>
+    </action>
+    <action>
+      <name>Merge staged batch and refresh reporting</name><type>SQL</type>
+      <connection>branch-warehouse</connection>
+      <sql>CALL warehouse.run_batch('${BATCH_ID}', DATE '${REPORT_DATE}')</sql>
+      <useVariableSubstitution>Y</useVariableSubstitution>
+      <sqlfromfile>N</sqlfromfile><sendOneStatement>Y</sendOneStatement>
+      <xloc>320</xloc><yloc>144</yloc>
+    </action>
+    <action>
+      <name>Refresh failed</name><type>ABORT</type>
+      <message>Warehouse refresh failed. Review the preceding database error before retrying.</message>
+      <loglevel>Error</loglevel>
+      <xloc>490</xloc><yloc>240</yloc>
+    </action>
+  </actions>
+  <hops>
+    <hop>
+      <from>Start</from><to>Merge staged batch and refresh reporting</to>
+      <evaluation>Y</evaluation><unconditional>Y</unconditional><enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Merge staged batch and refresh reporting</from><to>Refresh failed</to>
+      <evaluation>N</evaluation><unconditional>N</unconditional><enabled>Y</enabled>
+    </hop>
+  </hops>
+</workflow>
