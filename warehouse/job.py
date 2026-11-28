@@ -10,20 +10,23 @@ from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .config import PG_PORT, REPO, RUNTIME, connection_options
+from .config import PG_PORT, REPO, RUNTIME, TOOLCHAIN, connection_options
 
 
 def run(batch_id: str, report_date: date) -> None:
     # Hop substitutes these into a single static SQL call.
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,49}", batch_id):
         raise ValueError("invalid batch ID")
-    installation = RUNTIME / "hop-install" / "hop"
-    java_homes = list((RUNTIME / "java21").glob("**/Contents/Home/bin/java"))
+    installation = TOOLCHAIN / "hop-install" / "hop"
+    java_homes = list((TOOLCHAIN / "java21").glob("**/Contents/Home/bin/java"))
     if len(java_homes) != 1:
         raise RuntimeError("Java 21 is unavailable. Run scripts/bootstrap first.")
     state = RUNTIME / "hop-state"
     state.mkdir(exist_ok=True)
-    (state / "audit").mkdir(exist_ok=True)
+    audit = state / "audit"
+    audit.mkdir(exist_ok=True)
+    tmp = RUNTIME / "tmp"
+    tmp.mkdir(exist_ok=True)
 
     with TemporaryDirectory(dir=state) as directory:
         execution = Path(directory)
@@ -54,10 +57,10 @@ def run(batch_id: str, report_date: date) -> None:
 
         # The launcher changes to the installation folder and splits JVM options on spaces.
         environment = os.environ | {
-            "HOP_CONFIG_FOLDER": f"../../hop-state/{execution.name}/config",
-            "HOP_AUDIT_FOLDER": "../../hop-state/audit",
+            "HOP_CONFIG_FOLDER": os.path.relpath(config, installation),
+            "HOP_AUDIT_FOLDER": os.path.relpath(audit, installation),
             "HOP_JAVA_HOME": str(java_homes[0].parent.parent),
-            "HOP_OPTIONS": "-Xmx768m -Djava.io.tmpdir=../../tmp",
+            "HOP_OPTIONS": f"-Xmx768m -Djava.io.tmpdir={os.path.relpath(tmp, installation)}",
             "XDG_CONFIG_HOME": str(state),
         }
         subprocess.run(

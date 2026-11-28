@@ -4,6 +4,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 RUNTIME = Path(os.environ.get("BRANCH_RUNTIME", REPO.parent / "runtime")).resolve()
+TOOLCHAIN = Path(os.environ.get("BRANCH_TOOLCHAIN", RUNTIME)).resolve()
 PG_PORT = int(os.environ.get("BRANCH_PG_PORT", "55487"))
 SOURCE_PORT = int(os.environ.get("BRANCH_SOURCE_PORT", "38087"))
 BI_PORT = int(os.environ.get("BRANCH_BI_PORT", "33087"))

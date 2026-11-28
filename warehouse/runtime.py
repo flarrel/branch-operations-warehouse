@@ -8,18 +8,17 @@ import signal
 import subprocess
 import sys
 import time
-from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
 import psycopg
 from psycopg import sql
 
-from .config import BI_PORT, HOST, PG_PORT, REPO, RUNTIME, SOURCE_PORT, connection_options
+from .config import BI_PORT, HOST, PG_PORT, REPO, RUNTIME, SOURCE_PORT, TOOLCHAIN, connection_options
 from .source import generate
 
 SECRET_FILE = RUNTIME / "credentials.json"
-PG_BIN = RUNTIME / "postgres" / "bin"
+PG_BIN = TOOLCHAIN / "postgres" / "bin"
 PG_DATA = RUNTIME / "pgdata"
 
 
@@ -132,11 +131,11 @@ def start_bi():
         "MB_LOAD_SAMPLE_CONTENT": "false",
         "TMPDIR": str(RUNTIME / "tmp"),
     }
-    java = RUNTIME / "java25" / "Contents" / "Home" / "bin" / "java"
+    java = TOOLCHAIN / "java25" / "Contents" / "Home" / "bin" / "java"
     start_service(
         "metabase", f"http://{HOST}:{BI_PORT}/api/health",
         [str(java), "-Xmx2g", "--add-opens", "java.base/java.nio=ALL-UNNAMED",
-         f"-Djava.io.tmpdir={RUNTIME / 'tmp'}", "-jar", str(RUNTIME / "downloads" / "metabase.jar")],
+         f"-Djava.io.tmpdir={RUNTIME / 'tmp'}", "-jar", str(TOOLCHAIN / "downloads" / "metabase.jar")],
         env, timeout=240,
     )
 
@@ -149,6 +148,13 @@ def stop_service(name, marker):
     result = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True)
     if marker in result.stdout:
         os.kill(pid, signal.SIGTERM)
+        for _ in range(100):
+            state = subprocess.run(
+                ["ps", "-p", str(pid), "-o", "stat="], capture_output=True, text=True
+            ).stdout.strip()
+            if not state or "Z" in state:
+                break
+            time.sleep(0.1)
     pid_file.unlink()
 
 
@@ -164,7 +170,7 @@ def main():
     elif args.action == "bi":
         start_bi()
     else:
-        stop_service("metabase", str(RUNTIME / "downloads" / "metabase.jar"))
+        stop_service("metabase", str(TOOLCHAIN / "downloads" / "metabase.jar"))
         stop_service("source", "-m warehouse.source serve")
         if (PG_DATA / "PG_VERSION").exists() and pgctl("status") == 0:
             if pgctl("stop", m="fast"):

@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+runtime=${BRANCH_RUNTIME:-"$repo/../runtime"}
+
+if [[ $(uname -s) != Darwin || $(uname -m) != arm64 ]]; then
+    echo "This bootstrap targets Apple Silicon macOS." >&2
+    exit 1
+fi
+
+mkdir -p "$runtime"
+cd "$runtime"
+mkdir -p downloads tmp
+export TMPDIR="$PWD/tmp"
+export LC_ALL=C
+
+fetch() {
+    local name=$1 url=$2 checksum=$3 max_bytes=$4
+    local target="downloads/$name"
+    if [[ ! -f $target ]]; then
+        curl -fLsS --retry 2 --connect-timeout 15 --max-time 900 --max-filesize "$max_bytes" \
+            --output "$target.part" "$url"
+        printf '%s  %s\n' "$checksum" "$target.part" | shasum -a 256 -c
+        mv "$target.part" "$target"
+    else
+        printf '%s  %s\n' "$checksum" "$target" | shasum -a 256 -c
+    fi
+}
+
+fetch pg.jar \
+    https://repo.maven.apache.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-darwin-arm64v8/17.6.0/embedded-postgres-binaries-darwin-arm64v8-17.6.0.jar \
+    e87ee36767dee4f00f829d7a52e4a216e2fdebe5934c5683730940aabe570721 40000000
+fetch java21.tar.gz \
+    https://download.visualstudio.microsoft.com/download/pr/8655481c-e073-4a0f-9299-24a100f77097/db8ea89521d2f2c94badbe05b3f87170/microsoft-jdk-21.0.13.1-macos-aarch64.tar.gz \
+    dfdde2116c13f8f6674d595753e70095f42085bf243195923e2e09d4c6cb06b8 210000000
+fetch java25.tar.gz \
+    https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_aarch64_mac_hotspot_25.0.5.1_2.tar.gz \
+    70adbb3ce5cf924c8b60dd84272fdd5fba6d021014aa0c1f5cf66a198bd270c5 80000000
+fetch hop.zip \
+    https://archive.apache.org/dist/hop/2.20.0/apache-hop-client-2.20.0.zip \
+    d282f85e7d44451ae977c76d9956176f0ec7714e9a0a36d2b0642335d9622d5a 415000000
+fetch metabase.jar \
+    https://downloads.metabase.com/v0.58.11/metabase.jar \
+    d5487f3b4192087053e2deed25e58481c8ff826a84e835f7ab8cea902bd3bc0a 550000000
+
+if [[ ! -x postgres/bin/postgres ]]; then
+    mkdir -p postgres
+    unzip -p downloads/pg.jar postgres-darwin-arm_64.txz | tar -xJ -C postgres
+fi
+if [[ ! -f java21/.ready ]]; then
+    mkdir -p java21
+    tar -xzf downloads/java21.tar.gz --strip-components 1 -C java21
+    touch java21/.ready
+fi
+if [[ ! -f java25/.ready ]]; then
+    mkdir -p java25
+    tar -xzf downloads/java25.tar.gz --strip-components 1 -C java25
+    touch java25/.ready
+fi
+if [[ ! -f hop-install/.ready ]]; then
+    mkdir -p hop-install
+    unzip -oq downloads/hop.zip -d hop-install
+    touch hop-install/.ready
+fi
+if [[ ! -x .venv/bin/python ]]; then
+    python3 -m venv .venv
+fi
+PIP_CACHE_DIR="$PWD/pip-cache" .venv/bin/python -m pip install --disable-pip-version-check \
+    -r "$repo/requirements.txt"

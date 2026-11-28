@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PYTHONDONTWRITEBYTECODE=1
+runtime=${BRANCH_RUNTIME:-"$PWD/../runtime"}
+python="$runtime/.venv/bin/python"
+if [[ ! -x $python ]]; then
+    echo 'Run scripts/bootstrap first.' >&2
+    exit 1
+fi
+
+"$python" -m warehouse.runtime start
+"$python" -m warehouse.load initial
+"$python" -m warehouse.job initial
+"$python" -m warehouse.runtime bi
+"$python" -m warehouse.dashboard

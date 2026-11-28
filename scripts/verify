@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PYTHONDONTWRITEBYTECODE=1
+runtime=${BRANCH_RUNTIME:-"$PWD/../runtime"}
+if [[ ! -x $runtime/.venv/bin/python ]]; then
+    echo 'Run scripts/bootstrap first.' >&2
+    exit 1
+fi
+
+export BRANCH_TOOLCHAIN
+BRANCH_TOOLCHAIN=$(cd "$runtime" && pwd)
+python="$BRANCH_TOOLCHAIN/.venv/bin/python"
+export BRANCH_RUNTIME
+BRANCH_RUNTIME=$(mktemp -d "$BRANCH_TOOLCHAIN/verify.XXXXXX")
+export BRANCH_PG_PORT=${BRANCH_VERIFY_PG_PORT:-55488}
+export BRANCH_SOURCE_PORT=${BRANCH_VERIFY_SOURCE_PORT:-38088}
+export BRANCH_BI_PORT=${BRANCH_VERIFY_BI_PORT:-33088}
+
+cleanup() {
+    local status=$?
+    "$python" -m warehouse.runtime stop || status=1
+    if (( status == 0 )); then
+        rm -rf -- "$BRANCH_RUNTIME"
+    else
+        printf 'Verification logs retained in %s\n' "$BRANCH_RUNTIME" >&2
+    fi
+    exit "$status"
+}
+trap cleanup EXIT
+
+"$python" -m warehouse.runtime start
+"$python" -m warehouse.runtime bi
+"$python" -m unittest discover -s tests -v
