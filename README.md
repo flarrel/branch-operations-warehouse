@@ -1,6 +1,6 @@
 # Branch Operations Warehouse
 
-Combine purchase orders and receiving events from separate branch systems. Operations staff can see what's still open, how much is overdue, and which receipts explain an order balance.
+Branch Operations Warehouse combines purchase orders and receipts from separate branch systems. The Metabase dashboard shows open quantities, overdue value by branch, and the receipts behind each order balance.
 
 ## Run locally
 
@@ -11,13 +11,13 @@ scripts/bootstrap
 scripts/demo
 ```
 
-Bootstrap downloads about 1.2 GB of pinned dependencies. The demo stages generated data, runs Apache Hop, starts Metabase and prints the dashboard URL. Get the generated local sign-in with:
+Bootstrap downloads about 1.2 GB of pinned dependencies. The startup script loads generated branch data, runs Apache Hop, and starts Metabase. It prints the dashboard URL. To retrieve the local sign-in, run:
 
 ```sh
 ../runtime/.venv/bin/python -m warehouse.dashboard --show-login
 ```
 
-Filter by branch or due date. Click an order ID in **Orders to follow up** to see the order balance and receipt history. The default sample reports as of January 15, 2026.
+Filter by branch or due date. Click an order ID in **Orders to follow up** to see its balance and receipt history. The included data uses USD and reports as of January 15, 2026 by default.
 
 ## How it works
 
@@ -27,6 +27,4 @@ Filter by branch or due date. Click an order ID in **Orders to follow up** to se
 
 The initial batch contains 246 rows across three branches. It loads 120 order lines and 120 receipts and rejects six rows. [Operating notes](docs/operations.md) cover the partial-receipt reporting fix, correction, and job recovery.
 
-Run `scripts/verify` to exercise the pipeline and query the dashboard from a fresh, isolated state. To stop the demo services, run `../runtime/.venv/bin/python -m warehouse.runtime stop`.
-
-All source records are generated. This is a local demonstration with sample data and one currency.
+Run `scripts/verify` to check the pipeline and query the dashboard from a fresh, isolated state. To stop the local services, run `../runtime/.venv/bin/python -m warehouse.runtime stop`.

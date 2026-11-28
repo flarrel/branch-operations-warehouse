@@ -2,7 +2,7 @@
 
 ## Load and refresh
 
-The fixture API and PostgreSQL must be running before staging a batch. Run these commands from the repository root after bootstrapping.
+Start PostgreSQL and the local receipts API before staging a batch. Run these commands from the repository root after bootstrapping.
 
 ```sh
 ../runtime/.venv/bin/python -m warehouse.runtime start
@@ -26,10 +26,10 @@ ORDER BY source, row_no;
 
 ## Investigate a discrepancy
 
-An older report could join orders directly to receipt lines and sum the remaining quantity for each joined row.
+A direct join to receipt lines repeats the ordered quantity once per receipt. Compare that calculation with the order balance in the reporting snapshot.
 
 ```sql
-SELECT sum(o.qty - r.qty) AS legacy_open_qty
+SELECT sum(o.qty - r.qty) AS receipt_grain_open_qty
 FROM warehouse.order_line o
 JOIN warehouse.receipt r USING (branch, order_id)
 WHERE o.branch = 'north' AND o.order_id = 'PO-001';
@@ -39,7 +39,7 @@ FROM reporting.order_snapshot
 WHERE branch = 'north' AND order_id = 'PO-001';
 ```
 
-On the initial batch, the older query returns 15 for an order of 10 units with receipts of 2 and 3. The current report adds receipts at order grain first and returns 5 open units worth USD 62.50. The receipt history shows the deterministic cumulative totals of 2 and 5, using receipt ID to break same-day ties.
+On the initial batch, the direct join returns 15 for an order of 10 units with receipts of 2 and 3. The snapshot sums receipts per order before subtracting them and returns 5 open units worth USD 62.50. The receipt history shows cumulative totals of 2 and 5, using receipt ID to break same-day ties.
 
 Apply the supplied correction to replace the second receipt quantity of 3 with 6.
 
@@ -54,4 +54,4 @@ Refresh the dashboard. North's `PO-001` now has 2 open units worth USD 25.00. To
 
 A refresh of an unstaged batch exits with a Hop error. Use the reported batch ID to check that the source load completed, then rerun the intended staged batch. A database failure during transformation rolls back the warehouse changes and snapshot together. Compare the latest successful run and dashboard totals before and after recovery.
 
-Project runtime files live in the sibling `runtime/` directory. PostgreSQL, the source fixture API, and Metabase bind to loopback. Keep the generated local credentials in that directory. Metabase reads only the reporting schema. The Metabase application database uses local H2 for demonstration. The system is sized for small batches and the reporting snapshot reflects the current version of each receipt with a receipt date through the selected as-of date. It does not retain historical versions of every reporting snapshot.
+The sibling `runtime/` directory holds service files and generated local credentials. PostgreSQL, the receipts API, and Metabase bind to loopback. Metabase stores its dashboard settings in local H2 and reads warehouse data through the reporting schema. The warehouse is sized for small batches. Each refresh uses the latest revision of receipts dated on or before the report date and replaces the previous snapshot.
